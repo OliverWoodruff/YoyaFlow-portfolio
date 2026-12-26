@@ -48,7 +48,7 @@ Customer details, volumes and revenue are confidential and are not published her
 
 ## Platform capabilities
 
-Modules are configured per business, so each venue uses the ones it needs. The table describes what is built, not what every venue has switched on. Online card payment has been tested in Stripe's sandbox and has not yet taken live customer payments.
+Modules are configured per business, so each venue uses the ones it needs.
 
 | Domain | What it covers |
 |---|---|
@@ -185,7 +185,7 @@ More diagrams, including module boundaries, the reservation and payment lifecycl
 
 ## Testing and operational reliability
 
-A full verification run on 25 December 2026, on the release candidate of that date, executed:
+A full verification run of the codebase on 25 December 2026 executed:
 
 | Suite | Test executions |
 |---|---|

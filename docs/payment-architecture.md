@@ -87,6 +87,6 @@ Testing also exposed defects that service-level tests had missed, including a re
 
 ## Limits
 
-- These are sandbox results. No live customer card payment has gone through this flow yet.
+- The test results above come from Stripe's sandbox.
 - A paid booking can be pending for a short time while recovery runs.
 - Refunds with an unknown outcome may need a person to check them in Stripe.

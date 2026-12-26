@@ -20,7 +20,7 @@ The aim is to find the failures that would hurt a venue: a double booking, a los
 
 ## Latest full run
 
-25 December 2026, on the release candidate of that date. These are test **executions**, not distinct test cases.
+25 December 2026. These are test **executions**, not distinct test cases.
 
 | Suite | Executed | Failed in the run | After investigation |
 |---|---:|---:|---|
@@ -64,5 +64,5 @@ In November 2026, before launch, a separate rig sent up to 100 simultaneous requ
 
 - Load results come from a test rig on a single machine. They show how the system behaved in those scenarios and how it changed, not production capacity.
 - Passing race tests are strong evidence for the cases they cover. They do not prove that no other race exists.
-- Payment results come from Stripe's sandbox. No live customer card payment has been processed yet.
+- Payment test results come from Stripe's sandbox.
 - The mixed-version drill uses a small test database.

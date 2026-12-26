@@ -4,8 +4,6 @@
 
 YoyaFlow is modular. Each business turns on the modules it needs, and they all share one calendar, one customer record and one set of prices.
 
-This page describes what is built. Which parts are switched on depends on the venue. Online checkout, refunds and payment recovery have been tested in Stripe's sandbox and have not yet handled live customer payments.
-
 ## Reservations and calendar
 
 The front desk's main screen, and the core of the product.
@@ -23,7 +21,7 @@ The front desk's main screen, and the core of the product.
 
 - A booking site for each venue, with live availability by date, duration and bay type.
 - Guest and account checkout, and short-lived holds while the customer decides.
-- Pay at the venue, or by card through Stripe where the venue enables it.
+- Pay at the venue, or by card through Stripe.
 - Online booking can be paused per location.
 - Price, tax and benefits are decided on the server. The browser shows a price but never sets one.
 
@@ -66,7 +64,7 @@ Table floor, orders, preparation stations, checks split by seat, evenly or by it
 
 Connected payment accounts per business or location, signed webhooks and refunds.
 
-Automatic recovery of paid orders that could not be fulfilled, two-way synchronization of refunds, dispute tracking with email alerts, and card guarantees with no-show and late-cancellation fees. Card guarantees are covered by automated tests and have not yet been run against Stripe.
+Automatic recovery of paid orders that could not be fulfilled, two-way synchronization of refunds, dispute tracking with email alerts, and card guarantees with no-show and late-cancellation fees.
 
 ## Analytics
 

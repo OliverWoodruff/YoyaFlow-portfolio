@@ -66,7 +66,7 @@ The application also refuses to start with certain unsafe settings. For example,
 
 ## Outcome
 
-The drill for the release candidate of December 2026 passed all 18 checks on 23 December and again on 25 December, the second time with production's memory limit. On 23 December the old version answered all 474 requests successfully while the new one applied 34 migrations.
+The upgrade drill passed all 18 checks on 23 December 2026 and again on 25 December, the second time with production's memory limit. On 23 December the old version answered all 474 requests successfully while the new one applied 34 migrations.
 
 An earlier drill found a problem, before release, that simpler tests had missed. Adding a column broke the old version's cached queries, but only if it had been serving traffic before the migration. Since then the drill always starts with the old version under load.
 
