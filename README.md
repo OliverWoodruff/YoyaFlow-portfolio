@@ -17,10 +17,6 @@
 | **Hard parts** | Double-booking prevention, payment recovery, tenant isolation, safe migrations, offline access |
 | **Source code** | Private. This repository documents the product and its engineering |
 
-<a href="docs/gallery.md"><img src="assets/screenshots/admin/calendar.png" alt="Day calendar with bookings, lessons and a holding lane across six simulator bays" width="100%"></a>
-
-<p align="center"><sub>The reservation calendar on a Sunday at a six-bay location. The venue, people and figures in every image are fictional.</sub></p>
-
 ## Product overview
 
 A sports facility sells time on scarce resources: a bay, a court, a coach. Around that sit memberships, prepaid packages, lessons, events, food and drink, shifts and payroll. Many venues cover this with separate tools and reconcile them by hand.
@@ -37,18 +33,31 @@ It has five surfaces: a public booking site for each venue, and portals for admi
 
 Customer details, volumes and revenue are confidential and are not published here.
 
+<a href="docs/gallery.md"><img src="assets/screenshots/admin/calendar.png" alt="Day calendar with bookings, lessons and a holding lane across six simulator bays" width="100%"></a>
+
+<p align="center"><sub>The reservation calendar on a Sunday at a six-bay location. The venue, people and figures in every image are fictional.</sub></p>
+
+## Key engineering achievements
+
+- **Double-booking prevention, tested under load.** Every booking route locks the bays it may use before it reads availability. In November 2026, before launch, I ran scenarios of up to 100 simultaneous requests and created about 30,000 reservations on a disposable rig. No bay was double-booked, no retried request created a duplicate, and no row crossed between businesses.
+- **More than three times the booking throughput at one location.** Replacing a location-wide lock with per-bay locks lets bookings of different bays run in parallel. Measured on a test rig with simulated database latency and five concurrent clients.
+- **Payments that recover without the customer's browser.** A paid order that cannot be fulfilled is retried or refunded, and an outcome that cannot be proven is flagged for a person. Tested against Stripe's sandbox with replayed, reordered and lost webhooks.
+- **Recurring bookings that resume after a crash.** In a test, the server was killed after 16 of 120 dates. After a restart the job resumed and finished with exactly 120 reservations.
+- **Upgrades rehearsed with two versions on one database.** In the latest rehearsal, the previous version kept serving without an error while the next one started and migrated the schema, and it could be started again afterwards on the new schema. Production had applied 239 versioned migrations as of 25 December 2026.
+- **Rules enforced by tests.** Architecture tests fail when an endpoint of an optional module has no access rule, when an internal identifier appears in the API without review, or when a booking path stops taking its locks.
+
 ## Platform capabilities
 
-Modules are configured per business, so each venue uses the ones it needs.
+Modules are configured per business, so each venue uses the ones it needs. The table describes what is built, not what every venue has switched on. Online card payment has been tested in Stripe's sandbox and has not yet taken live customer payments.
 
 | Domain | What it covers |
 |---|---|
 | **Reservations** | Interactive day calendar, drag-and-drop, automatic bay assignment, maintenance windows, recurring series, walk-ins, holding area, issue tracking |
-| **Public booking** | Live availability, guest and account booking, short-lived holds, pay online or at the venue |
+| **Public booking** | Live availability, guest and account booking, short-lived holds, pay at the venue or by card |
 | **Payments** | Stripe Connect checkout, signed webhooks, refunds, automatic recovery of paid orders, disputes, no-show card guarantees |
 | **Pricing** | Peak and special-day rates, league rates, member prices, package credits, discount codes |
 | **Memberships and packages** | One-time and recurring plans, prepaid session packs, usage ledger, benefits applied at booking |
-| **Customers** | Directory, history, notes, walk-in records linked safely to later accounts, erasure of personal data |
+| **Customers** | Directory, history, notes, walk-in records linked to later accounts by verified email, anonymization of personal data on request |
 | **Coaching** | Coach portal, availability, private and group lessons, contracts, earnings |
 | **Employees and payroll** | Shift scheduling, availability, time off, shift requests, tips, contracts, pay periods and corrections |
 | **Events** | Templates, free and paid registration, capacity, time slots, bay and coach allocation |
@@ -60,7 +69,7 @@ The full breakdown is in **[docs/features.md](docs/features.md)**.
 
 ## Screenshots and demonstrations
 
-Captured from the running application, on the same version of the code that is in production, with a fictional venue: two locations, 14 bays, 480 customers and four months of bookings. The figures on the analytics screens are calculated by the application from that data.
+Captured from the running application, on the version of the code that was in production in December 2026, with a fictional venue: two locations, 14 bays, 480 customers and four months of bookings. The figures on the analytics screens are calculated by the application from that data.
 
 ### Workflows
 
@@ -110,7 +119,7 @@ More screens, including staff scheduling, coaching, pricing and the mobile porta
 
 ## System architecture
 
-YoyaFlow is a modular monolith by choice. A booking can touch availability, coaches, pricing, package balances and payments in one operation, and a single database transaction is the simplest way to keep those consistent.
+YoyaFlow is a modular monolith by choice. A booking can touch availability, coaches, pricing and package balances in one operation, and a single PostgreSQL transaction is the simplest way to keep those records consistent. Stripe cannot take part in that transaction, so card payments are coordinated through saved payment state, idempotency keys and a recovery job.
 
 ```mermaid
 flowchart TB
@@ -150,20 +159,12 @@ flowchart TB
 
 More diagrams, including module boundaries, the reservation and payment lifecycles, and deployment, are in **[docs/architecture.md](docs/architecture.md)**.
 
-## Key engineering achievements
-
-- **No double bookings under load.** Before launch I ran up to 100 simultaneous requests per scenario and created about 30,000 reservations on a disposable rig. No scenario produced a double booking, a duplicate or a cross-tenant row.
-- **Payments that recover on their own.** A paid order that cannot be fulfilled is retried or refunded by the system, without relying on the customer's browser. Tested end to end against Stripe's sandbox, including replayed, reordered and lost webhooks.
-- **Recurring bookings that survive a crash.** In testing, the server was killed 16 dates into a 120-date series. After a restart the series finished with exactly 120 bookings.
-- **Schema changes under live traffic.** 239 versioned migrations are live. Upgrades are rehearsed with the old and new versions of the application running against one database, including rollback.
-- **Rules enforced by tests.** Architecture tests fail when a new endpoint skips module gating, exposes an internal identifier or bypasses the booking locks.
-
 ## Technical case studies
 
 | Case study | The problem |
 |---|---|
-| [Preventing double bookings](docs/reservation-concurrency.md) | Many people, several entry points and one bay |
-| [Payments that converge](docs/payment-architecture.md) | Money and bookings live in two systems that can each fail |
+| [Preventing double bookings](docs/reservation-concurrency.md) | Many people and several entry points compete for one bay |
+| [Coordinating payments and bookings](docs/payment-architecture.md) | Money and bookings live in two systems that can each fail |
 | [Tenant isolation](docs/multi-tenancy.md) | Many businesses share one database, and people belong to more than one |
 | [Recurring reservations](docs/recurring-reservations.md) | A year of bookings, where some dates will conflict |
 | [Offline emergency access](docs/offline-resilience.md) | The internet is down and customers are at the door |
@@ -184,16 +185,16 @@ More diagrams, including module boundaries, the reservation and payment lifecycl
 
 ## Testing and operational reliability
 
-A full verification run on 25 December 2026 executed:
+A full verification run on 25 December 2026, on the release candidate of that date, executed:
 
-| Suite | Tests executed |
+| Suite | Test executions |
 |---|---|
 | Backend, fast suite (in-memory database) | 5,265 |
 | Backend, PostgreSQL 17 suite | 5,287 |
 | Frontend (Vitest) | 5,030 |
 | Mixed-version upgrade and rollback drill | 18 checks |
 
-The two backend suites overlap, so the numbers should not be added together. A few known failures are tracked by name, and any failure that is not on that list blocks the release. How this works, and what it does not cover, is in **[docs/testing-and-reliability.md](docs/testing-and-reliability.md)**.
+These are executions, not distinct tests: ten PostgreSQL test classes each rerun a shared set of payment tests. Not everything passed the first time. Known failures are tracked by name, and a new one has to be explained or fixed before a release. The failures, and what the tests do not cover, are in **[docs/testing-and-reliability.md](docs/testing-and-reliability.md)**.
 
 ## My role
 

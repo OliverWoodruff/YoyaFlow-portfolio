@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-All images and recordings come from the running application, on the same version of the code that is in production. The venue, its staff, its customers and its figures are fictional. The product is configured here with every module on; a real venue uses the modules it needs. The demo venue takes payment on arrival.
+All images and recordings come from the running application, on the version of the code that was in production in December 2026. The venue, its staff, its customers and its figures are fictional. The product is configured here with every module on; a real venue uses the modules it needs. The demo venue takes payment on arrival.
 
 **Recordings:** [Drag and drop, with a refused move](../assets/demos/drag-reschedule.mp4) · [Create a booking and apply a membership](../assets/demos/reservation-create.mp4) · [Create a weekly series](../assets/demos/recurring-series.mp4) · [Switch between locations](../assets/demos/multi-location.mp4) · [Customer booking on a phone](../assets/demos/customer-booking.mp4)
 

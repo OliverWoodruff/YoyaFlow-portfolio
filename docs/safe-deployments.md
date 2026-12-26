@@ -21,7 +21,7 @@ So a migration must be correct for the new code and safe for the code it replace
 |---|---|
 | Maintenance window | Simple, but the venue is open long hours |
 | Blue-green with two databases | Clean rollback of code, hard reconciliation of data |
-| **Forward-only changes with overlapping versions** | Chosen: one database, no downtime by design, more discipline for each change |
+| **Forward-only changes with overlapping versions** | Chosen: one database and little or no interruption, but more discipline for each change |
 
 ## The design
 
@@ -36,25 +36,38 @@ flowchart LR
 ```
 
 1. **Applied migrations never change.** A mistake is corrected with a new migration.
-2. **Expand, then contract.** New structures arrive first. Old ones are removed only when no running version needs them.
+2. **Expand, then contract, when compatibility needs it.** New structures arrive first. Old ones are removed only when no running version needs them.
 3. **Readers before writers.** A new status value ships first in code that can read it, and only later in code that writes it.
-4. **Bounded waiting.** Lock and statement time limits apply to migrations, so a blocked change fails quickly instead of stalling the venue.
+4. **Bounded waiting.** Lock and statement time limits apply to migrations. A change that cannot get its lock fails, the new version does not become healthy, and the old one keeps serving.
 5. **Release switches.** Risky behaviour is deployed switched off, then enabled once the old version is gone.
 6. **Data checks before and after.** Read-only queries confirm that real data meets a migration's assumptions, and later that the result is healthy.
 
-## Guarantees
+## What is and is not promised
 
-- The previous version can run on the new schema, within limits that are written down for each release.
-- Rolling back means redeploying code. The schema and the data stay.
-- The application refuses to start if its settings contradict its environment. For example, a test copy cannot be configured to email real customers.
+**Mixed versions.** Each release is designed so that the version just before it can run on the new schema. Older versions are not covered. Some new features must wait until the old version is gone, and the runbook for that release lists them.
+
+**Downtime.** The aim is to avoid it. The new version starts beside the old one and takes over once it is healthy. That lowers the risk of an interruption but does not guarantee there is none, because a migration can still hold a lock for a short time.
+
+**Rollback.** Rolling back means running the previous code again. The schema and the data stay as they are.
+
+| Situation | Is a code rollback safe? |
+|---|---|
+| Only new tables or optional columns were added | Yes, for the previous version |
+| New background jobs are waiting | After they have finished, because the old version may not know them |
+| Data exists in a form the old version cannot read | No, or only with written limits. The fix goes forward |
+| An old structure has been removed | No, for any version that still used it |
+
+The application also refuses to start with certain unsafe settings. For example, a test copy cannot be configured to email real customers.
 
 ## How it was tested
 
 - **Upgrade tests** that build a populated database at the previous version, migrate it, and check that no existing value changed.
-- **A two-version drill** with the real packaged applications. The old version serves continuous traffic while the new one starts and migrates. Both then serve together, the new one stops, and the old one restarts alone on the new schema.
+- **A two-version drill** with the real packaged applications. The old version serves continuous traffic while the new one starts and migrates. Both then serve together, the new one stops, and the old one restarts alone on the new schema. It runs on a local machine with a small, populated test database.
 
 ## Outcome
 
-The most recent drill passed all 18 checks, using production's memory limit. In the first full rehearsal, the old version answered all 474 requests successfully while the new one migrated the database.
+The drill for the release candidate of December 2026 passed all 18 checks on 23 December and again on 25 December, the second time with production's memory limit. On 23 December the old version answered all 474 requests successfully while the new one applied 34 migrations.
 
-Production is at migration 239, with no failed migration in its history.
+An earlier drill found a problem, before release, that simpler tests had missed. Adding a column broke the old version's cached queries, but only if it had been serving traffic before the migration. Since then the drill always starts with the old version under load.
+
+On 25 December 2026 production had applied 239 migrations, with no failed migration in its history. The drill shows compatibility for the traffic it sends. It does not reproduce production's data size or load.

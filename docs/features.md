@@ -4,6 +4,8 @@
 
 YoyaFlow is modular. Each business turns on the modules it needs, and they all share one calendar, one customer record and one set of prices.
 
+This page describes what is built. Which parts are switched on depends on the venue. Online checkout, refunds and payment recovery have been tested in Stripe's sandbox and have not yet handled live customer payments.
+
 ## Reservations and calendar
 
 The front desk's main screen, and the core of the product.
@@ -32,23 +34,23 @@ The front desk's main screen, and the core of the product.
 - One-time and recurring memberships with member prices.
 - Prepaid session packages, with an append-only usage ledger and expiry.
 - Discount codes with eligibility, location, date and usage limits.
-- Benefits can be combined in one checkout and are consumed exactly once.
+- Benefits can be combined in one checkout. Their use is saved in the same transaction as the booking, so repeating a request does not spend them twice.
 
 ## Customers
 
 A directory with booking, purchase and membership history, notes and contact details, scoped to each business. Customers see the same facts in their own portal.
 
-Personal data can be erased on request while keeping the financial records a business must retain.
+Personal data can be anonymized on request, while bookings and the financial records a business must retain stay in place.
 
 ## Coaching
 
-Private, semi-private and group lessons; weekly availability with exceptions; booking rules; contracts and earnings. A coach cannot be double-booked across lessons and events, whichever screen the booking comes from.
+Private, semi-private and group lessons; weekly availability with exceptions; booking rules; contracts and earnings. Overlapping lessons and events for the same coach are refused, whichever screen the booking comes from.
 
 ## Employees and payroll
 
 Weekly scheduling with copy-week, open-shift requests, shift edit requests, availability and time off; contracts and pay periods for employees and coaches; an employee portal with shifts and earnings.
 
-Shift tips feed into payroll, and corrections to closed pay periods leave the original record intact.
+Shift tips feed into payroll, and corrections to closed pay periods leave the original record intact. YoyaFlow calculates earnings; paying staff and filing payroll taxes happen outside it.
 
 ## Events
 
@@ -64,7 +66,7 @@ Table floor, orders, preparation stations, checks split by seat, evenly or by it
 
 Connected payment accounts per business or location, signed webhooks and refunds.
 
-Automatic recovery of paid orders that could not be fulfilled, two-way synchronization of refunds, dispute tracking with email alerts, and card guarantees with no-show and late-cancellation fees.
+Automatic recovery of paid orders that could not be fulfilled, two-way synchronization of refunds, dispute tracking with email alerts, and card guarantees with no-show and late-cancellation fees. Card guarantees are covered by automated tests and have not yet been run against Stripe.
 
 ## Analytics
 

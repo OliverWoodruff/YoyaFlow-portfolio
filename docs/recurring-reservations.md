@@ -44,19 +44,19 @@ flowchart LR
 ```
 
 1. **Accept quickly, work in the background.** The request saves the job and every planned date, then returns. Staff watch progress and keep working.
-2. **One date, one transaction.** The booking and the record that it was made commit together, so neither can exist without the other.
-3. **Leases, not permanent ownership.** A worker owns a job for a limited time and renews it as it goes. If it dies, another worker continues from the last committed date.
+2. **One date, one transaction.** The worker locks the date's row and continues only if it is still waiting. The booking and the record that it was made then commit together.
+3. **Leases, not permanent ownership.** A worker owns a job for a limited time and renews it as it goes. If it dies, the lease runs out and a worker continues with the dates that are left. The lease avoids wasted work. The locked row is what prevents a duplicate.
 4. **Permissions are checked again for each date.** If access is revoked halfway, the rest stops.
-5. **Final and temporary failures are separated.** Conflicts are shown to staff with a reason. Temporary failures are retried with increasing delays.
-6. **Fairness.** Long series are processed in batches so that a short one is not stuck behind them.
+5. **Final and temporary failures are separated.** Conflicts are shown to staff with a reason. Temporary failures are retried with increasing delays, up to a limit, and then listed for staff.
+6. **Short batches.** Work is done in batches, with no connection or lock held in between. Creating, changing and cancelling series take turns. Jobs of the same kind run oldest first, so a long series can delay a later one.
 7. **The same pattern for changes.** "Change all future dates" and "cancel from here" are also jobs. A date someone else has edited in the meantime is reported, not overwritten.
 
-## Guarantees
+## What the design enforces
 
-- Each date is booked at most once, whatever crashes or is submitted twice.
-- Every requested date ends in a visible outcome.
+- Each date is booked at most once per job, even if a worker crashes or the same request is sent again. An attempt can run more than once, but only one can commit.
+- Each date ends as booked, in conflict or failed, and staff can see which.
 - A conflict on one date does not affect the others.
-- Two operations on the same series cannot run at the same time.
+- Only one background operation can run on a series at a time. Staff can still edit single dates.
 
 ## How it was tested
 
@@ -68,4 +68,4 @@ flowchart LR
 
 ## Outcome
 
-In the crash test, the process was killed after 16 of 120 dates. After the restart, the job finished with exactly 120 reservations and no duplicates.
+In the crash test in November 2026, the process was killed after 16 of 120 dates. After the restart and once the lease had run out, the job finished with exactly 120 reservations and no duplicates. The test used one application instance and a disposable database.

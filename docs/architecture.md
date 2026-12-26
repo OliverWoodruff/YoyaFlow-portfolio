@@ -6,7 +6,21 @@ YoyaFlow is a **modular monolith**: one Spring Boot application, one PostgreSQL 
 
 ## Why a monolith
 
-One booking may check hours, lock a bay, check a coach, price the time, consume a package credit and record a payment. All of it must succeed or none of it. In one database that is a transaction. Across services it would be a distributed workflow with compensation logic, which is a high price for a small team at this scale.
+One booking may check hours, lock a bay, check a coach, price the time and consume a package credit. All of it must succeed or none of it. In one database that is a transaction. Across services, each of those steps would need its own coordination and compensation logic, which is a high price for a small team at this scale.
+
+### Where the transaction ends
+
+A PostgreSQL transaction covers YoyaFlow's own records. It cannot include a charge or refund at Stripe.
+
+| Step | How it is kept consistent |
+|---|---|
+| Booking, price, benefits used, balance owed or paid at the venue | PostgreSQL transactions. The changes that make up one booking commit together or not at all |
+| Creating a payment or refund at Stripe | Outside any database transaction. The intent is committed first, then the call is made with an idempotency key |
+| Recording that a card payment succeeded | Its own PostgreSQL transaction, committed before fulfilment, so a failed fulfilment cannot erase the fact that the customer paid |
+| Fulfilling a paid order | One PostgreSQL transaction for the booking, purchases and benefits |
+| Anything interrupted between those steps | A recovery job reads the saved state, asks Stripe what happened, then retries, refunds or flags the order |
+
+So a card payment and its booking are brought into agreement over time. They are never one atomic change.
 
 The cost of a monolith is that boundaries can erode. YoyaFlow keeps them with automated architecture tests rather than with network calls.
 
@@ -99,8 +113,8 @@ flowchart TB
 
 Two rules make optional modules safe:
 
-- **Obligations outlive the module.** Refunds, webhooks and bookings that already exist are never blocked because a module was switched off.
-- **The record decides, not the current setting.** How a reservation is priced and tracked is fixed when it is created. Later configuration changes do not reinterpret it.
+- **Obligations outlive the module.** Switching a module off does not block refunds, webhooks or bookings that already exist.
+- **The record decides, not the current setting.** A reservation keeps the price and payment tracking it was given. Changing the settings later does not reprice existing bookings.
 
 ## Multi-tenant request path
 
@@ -120,6 +134,8 @@ flowchart TB
     class req,auth,scope,mod,role,data brand
     class ok,nf soft
 ```
+
+A business and its locations are public, because each has a booking site, so a request for the wrong one can be refused openly. Private records are the ones that answer "not found".
 
 Details: [Tenant isolation](multi-tenancy.md).
 
@@ -151,19 +167,23 @@ Details: [Preventing double bookings](reservation-concurrency.md).
 stateDiagram-v2
     [*] --> Prepared: price and terms frozen
     Prepared --> AwaitingPayment: payment session opened
-    AwaitingPayment --> Closed: abandoned or declined
+    AwaitingPayment --> Closed: abandoned or expired
     AwaitingPayment --> Paid: confirmed with provider
-    Paid --> Fulfilled: booking and benefits committed
+    Paid --> Fulfilled: booking and benefits commit together
     Paid --> Recovering: cannot fulfil right now
     Recovering --> Fulfilled: retry succeeds
     Recovering --> Refunded: fulfilment is impossible
+    Recovering --> NeedsReview: outcome cannot be proven
+    NeedsReview --> Refunded: resolved
     Fulfilled --> Refunded: staff refund
     Fulfilled --> [*]
     Closed --> [*]
     Refunded --> [*]
 ```
 
-Details: [Payments that converge](payment-architecture.md).
+Each arrow is a separate step with its own saved state. A declined card leaves the payment open, so the customer can try another one.
+
+Details: [Coordinating payments and bookings](payment-architecture.md).
 
 ## Delivery and testing
 
@@ -192,14 +212,17 @@ flowchart TB
     style release fill:none,stroke:#7A9482
 ```
 
+This is the full sequence. The two-version drill is used for larger schema changes, not for every release.
+
 Details: [Testing and reliability](testing-and-reliability.md) and [Safe schema evolution](safe-deployments.md).
 
 ## Decisions and tradeoffs
 
 | Decision | Reason | Cost I accepted |
 |---|---|---|
-| Modular monolith | Booking and money stay in one transaction | Boundaries need automated guards |
-| Pessimistic locks for bookings | Conflicts are expected at busy times, and a clear winner is better than a retry storm | Lock order must be designed and tested |
+| Modular monolith | Booking, pricing and benefit records commit in one database transaction | Boundaries need automated guards, and all modules share the same capacity |
+| Pessimistic locks for bookings | Conflicts are expected at busy times, and a clear winner is better than a retry storm | Bookings of the same bay wait for each other, and lock order must be designed and tested |
+| Saved payment state with a recovery job | Stripe cannot join a database transaction | A paid booking can be pending for a short time, and more states need testing |
 | PostgreSQL for job queues | A job commits with the data it belongs to, with no broker to operate | Lower throughput ceiling than a dedicated broker |
 | Third-party identity, own sessions | Passwords stay with a specialist while roles and revocation stay with the product | Two systems to keep in step |
-| Read-only offline mode | Staff can keep working, with no conflicting writes to merge later | Changes wait until the connection returns |
+| Read-only offline schedule | Staff can see the day, with no conflicting bookings to merge later | Changes wait until the connection returns |
